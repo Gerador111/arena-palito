@@ -12,7 +12,7 @@ button,input{font:inherit;border:0;color:#fff;background:#2b303b;border-radius:1
 #tools{display:flex;flex-direction:column;gap:6px;overflow-y:auto;touch-action:pan-y;width:74px}#tools button{font-size:26px;flex:none}
 canvas{flex:1;min-width:0;background:#000;border-radius:14px;aspect-ratio:16/9;max-height:100%;object-fit:contain}
 .sw{width:36px;height:36px;border-radius:10px;flex:none}[hidden]{display:none!important}input[type=range]{flex:1;touch-action:pan-x;padding:0}
-#set{overflow-y:auto;touch-action:pan-y}#turn{display:none}@media(orientation:portrait){#turn{display:grid;place-items:center;position:fixed;inset:0;background:#171a21;z-index:9}}</style>
+#set{overflow-y:auto;touch-action:pan-y}#turn{display:none}.grid *,#tools *,#set,#set *{touch-action:pan-y}.grid,#tools,#set{overscroll-behavior:contain;-webkit-overflow-scrolling:touch}#set>*{flex:none}@media(orientation:portrait){#turn{display:grid;place-items:center;position:fixed;inset:0;background:#171a21;z-index:9}}</style>
 <div id=main></div>
 <div id=map class=full hidden><div class=row><button id=back>⬅</button><button id=gear>⚙️</button><span>Espessura</span><input type=range id=lw min=6 max=50 value=16><span id=cols class=row></span></div>
 <div class=pick><div id=tools></div><canvas width=1600 height=900></canvas></div><div class=row style=justify-content:flex-end><button id=undo>↩️</button><button id=redo>↪️</button></div></div>
@@ -22,7 +22,7 @@ const $=s=>document.querySelector(s),get=(k,d)=>{try{return JSON.parse(localStor
 const ITEMS={soco:'👊 Soco',espada:'🗡️ Espada',lanca:'🔱 Lança',martelo:'🔨 Martelo',arma:'🔫 Pistola',bumerangue:'🪃 Bumerangue',fogo:'🔥 Fogo',gelo:'❄️ Gelo',cartas:'🃏 Cartas',raio:'⚡ Raio',escudo:'🛡️ Escudo'};
 const COL=['#0cc0df','#ff5757','#2ecc71','#f5b700','#ff8c32','#ff66b3','#9b5cf6','#9aa4b2'];
 const id=get('id')||Math.random().toString(36).slice(2);put('id',id);
-let n=get('n2',2),pl=get('pl2',[{name:'Azul',color:COL[0],item:'espada'},{name:'Vermelho',color:COL[1],item:'fogo'}]),map=get('cur',[]),cfg=get('cfg',{size:1,bg:'#000000',max:3,time:90,qr:false});
+let n=get('n2',2),pl=get('pl2',[{name:'Azul',color:COL[0],item:'espada'},{name:'Vermelho',color:COL[1],item:'fogo'}]),map=get('cur',[]),cfg={size:1,bg:'#000000',max:3,time:90,qr:false,hp:100,dmg:1,jump:1,...get('cfg',{})};
 let ws,host=false,code=new URLSearchParams(location.search).get('s'),installer;
 const send=m=>ws?.readyState===1&&ws.send(JSON.stringify(m)),sync=()=>{put('pl2',pl);put('n2',n);send({t:'players',list:pl.slice(0,n)})},push=()=>{put('cfg',cfg);send({t:'cmd',c:'cfg',...cfg})};
 function connect(){if(!code)return;ws=new WebSocket(location.origin.replace('http','ws'));
@@ -74,10 +74,11 @@ cv.onpointerup=cv.onpointercancel=()=>{drag=null;done()};
 $('#back').onclick=()=>$('#map').hidden=true;
 function settings(){const s=$('#set');s.innerHTML='';s.hidden=false;const row=t=>el('div','row',t?`<span>${t}</span>`:'',s),btn=(r,t,f)=>el('button','',t,r).onclick=f;
  let r=row();btn(r,'⬅',()=>s.hidden=true);btn(r,'▶️ Iniciar',()=>{send({t:'map',map});send({t:'cmd',c:'start'});s.hidden=$('#map').hidden=true});btn(r,'⏸️ Pausar',()=>send({t:'cmd',c:'pause'}));
- const range=el('input','',0,row('🧍 Tamanho'));Object.assign(range,{type:'range',min:.5,max:1.8,step:.1,value:cfg.size});range.oninput=()=>{cfg.size=+range.value;push()};
+ for(const[k,l,min,max,step]of[['size','🧍 Tamanho',.5,1.8,.1],['hp','❤️ Vida',50,500,10],['dmg','💥 Dano',.25,3,.25],['jump','🦘 Pulo',.7,1.5,.1]]){const rw=row(l),inp=el('input','',0,rw),out=el('b','',0,rw),show=()=>out.textContent=k==='hp'?cfg[k]:Math.round(cfg[k]*100)+'%';
+  Object.assign(inp,{type:'range',min,max,step,value:cfg[k]});show();inp.oninput=()=>{cfg[k]=+inp.value;show();push()}}
  btn(row(),'🔳 Mostrar/ocultar QR Code na TV',()=>{cfg.qr=!cfg.qr;push()});
  r=row('🎨 Fundo');for(const c of['#000000','#0b1530','#1b0b2e','#06241c','#2a0a0a','#3a3f4b'])btn(r,'',()=>{cfg.bg=c;push()}),Object.assign(r.lastChild,{className:'sw'}),r.lastChild.style.background=c;
- r=row('📱 Máx. de celulares');for(const v of[1,2,3,4])btn(r,v,()=>{cfg.max=v;push();settings()}),v===cfg.max&&(r.lastChild.className='on');
+ r=row('📱 Máx. de celulares');for(const v of[1,2,3,4,5,6,7,8,9,10])btn(r,v,()=>{cfg.max=v;push();settings()}),v===cfg.max&&(r.lastChild.className='on');
  r=row('⏱️ Tempo');for(const v of[60,90,180])btn(r,v+' s',()=>{cfg.time=v;push();settings()}),v===cfg.time&&(r.lastChild.className='on');
  const lib=get('lib',{});r=row('💾 Mapas');btn(r,'Salvar',()=>{const nm=prompt('Nome do mapa');if(nm){lib[nm]=map;put('lib',lib);settings()}});btn(r,'Novo',()=>{snap();map=[];done()});
  for(const nm in lib){btn(r,'',()=>{snap();map=lib[nm];done();s.hidden=true});r.lastChild.textContent=nm;btn(r,'🗑️',()=>{if(confirm('Excluir '+nm+'?')){delete lib[nm];put('lib',lib);settings()}})}}
