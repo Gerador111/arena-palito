@@ -8,7 +8,7 @@ const srv=http.createServer(async(q,r)=>{
   if(lan)d=d.replace(/\/\/(localhost|127\.0\.0\.1)/,'//'+lan);
   r.writeHead(200,{'content-type':'image/svg+xml'});return r.end(await QR.toString(d.slice(0,300),{type:'svg',margin:2}));
  }
- const f={'/':'index.html','/c':'c.html','/shape.js':'shape.js','/sw.js':'sw.js','/manifest.json':'manifest.json','/192.png':'192.png','/512.png':'512.png'}[u.pathname];
+ const f={'/':'index.html','/c':'c.html','/shape.js':'shape.js','/data.js':'data.js','/sw.js':'sw.js','/manifest.json':'manifest.json','/192.png':'192.png','/512.png':'512.png'}[u.pathname];
  if(!f){r.writeHead(404);return r.end()}
  r.writeHead(200,{'content-type':{js:'text/javascript',json:'application/manifest+json',png:'image/png'}[f.split('.')[1]]||'text/html;charset=utf-8'});r.end(fs.readFileSync(new URL('public/'+f,import.meta.url)));
 });
@@ -31,7 +31,7 @@ new WebSocketServer({server:srv,maxPayload:2e5}).on('connection',ws=>{
    send(ws,{t:'joined',host:r.host===cid});return send(r.tv,{t:'join',cid});
   }
   if(!room)return;
-  if(ws===room.tv)return;
+  if(ws===room.tv){if(m.t==='cd')send(room.phones.get(m.cid),m);if(m.t==='win')room.phones.forEach(p=>send(p,m));return}
   if(['map','cmd'].includes(m.t)&&id!==room.host)return;
   if(m.c==='cfg')room.max=Math.min(10,m.max||3);
   if(['map','cmd','in','players'].includes(m.t))send(room.tv,{...m,cid:id});
