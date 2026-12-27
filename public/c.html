@@ -14,26 +14,29 @@ canvas{flex:1;min-width:0;background:#000;border-radius:14px;aspect-ratio:16/9;m
 .sw{width:36px;height:36px;border-radius:10px;flex:none}[hidden]{display:none!important}input[type=range]{flex:1;touch-action:pan-x;padding:0}
 #set{overflow-y:auto;touch-action:pan-y}#turn{display:none}.grid *,#tools *,#set,#set *{touch-action:pan-y}.grid,#tools,#set{overscroll-behavior:contain;-webkit-overflow-scrolling:touch}#set>*{flex:none}@media(orientation:portrait){#turn{display:grid;place-items:center;position:fixed;inset:0;background:#171a21;z-index:9}}</style>
 <div id=main></div>
-<div id=map class=full hidden><div class=row><button id=back>⬅</button><button id=gear>⚙️</button><span>Espessura</span><input type=range id=lw min=6 max=50 value=16><span id=cols class=row></span></div>
+<div id=map class=full hidden><div class=row><button id=back>⬅</button><button id=gear>⚙️</button><button id=books>📚 Mapas</button><span>Espessura</span><input type=range id=lw min=6 max=50 value=16><span id=cols class=row></span></div>
 <div class=pick><div id=tools></div><canvas width=1600 height=900></canvas></div><div class=row style=justify-content:flex-end><button id=undo>↩️</button><button id=redo>↪️</button></div></div>
 <div id=set class=full hidden></div><div id=turn>Vire o celular 🔄</div><div id=note style="position:fixed;top:4px;left:30%;right:30%;text-align:center;z-index:8"></div>
-<script src=/shape.js></script><script>
+<script src=/shape.js></script><script src=/data.js></script><script>
+let edit=false;
 const $=s=>document.querySelector(s),get=(k,d)=>{try{return JSON.parse(localStorage[k])??d}catch{return d}},put=(k,v)=>localStorage[k]=JSON.stringify(v);
-const ITEMS={soco:'👊 Soco',espada:'🗡️ Espada',lanca:'🔱 Lança',martelo:'🔨 Martelo',arma:'🔫 Pistola',bumerangue:'🪃 Bumerangue',fogo:'🔥 Fogo',gelo:'❄️ Gelo',cartas:'🃏 Cartas',raio:'⚡ Raio',escudo:'🛡️ Escudo'};
 const COL=['#0cc0df','#ff5757','#2ecc71','#f5b700','#ff8c32','#ff66b3','#9b5cf6','#9aa4b2'];
 const id=get('id')||Math.random().toString(36).slice(2);put('id',id);
-let n=get('n2',2),pl=get('pl2',[{name:'Azul',color:COL[0],item:'espada'},{name:'Vermelho',color:COL[1],item:'fogo'}]),map=get('cur',[]),cfg={size:1,bg:'#000000',max:3,time:90,qr:false,hp:100,dmg:1,jump:1,...get('cfg',{})};
+let n=get('n2',2),pl=get('pl2',[{name:'Azul',color:COL[0],item:'espada'},{name:'Vermelho',color:COL[1],item:'fogo'}]),map=get('cur',[]),cfg={size:1,bg:'#000000',max:3,time:90,qr:false,ff:false,hp:100,dmg:1,jump:1,...get('cfg',{})};
 let ws,host=false,code=new URLSearchParams(location.search).get('s'),installer;
 const send=m=>ws?.readyState===1&&ws.send(JSON.stringify(m)),sync=()=>{put('pl2',pl);put('n2',n);send({t:'players',list:pl.slice(0,n)})},push=()=>{put('cfg',cfg);send({t:'cmd',c:'cfg',...cfg})};
 function connect(){if(!code)return;ws=new WebSocket(location.origin.replace('http','ws'));
  ws.onopen=()=>send({t:'join',code,id});
- ws.onmessage=e=>{const m=JSON.parse(e.data);$('#note').textContent=m.msg||'';if(m.t==='joined'){host=m.host;sync();ui();if(host){push();if(map.length)send({t:'map',map})}}};
+ ws.onmessage=e=>{const m=JSON.parse(e.data);if(m.t==='cd'){const b=document.querySelector(`[data-i="${m.slot}"] .atk`);if(b&&!edit)b.animate([{background:'conic-gradient(#1d2029 0%,#777 0%)'},{background:'conic-gradient(#1d2029 100%,#777 0%)'}],m.s*1000);return}
+  if(m.t==='win'){put('won',[...new Set([...get('won',[]),m.lv])]);return}$('#note').textContent=m.msg||'';if(m.t==='joined'){host=m.host;sync();ui();if(host){push();if(map.length)send({t:'map',map})}}};
  ws.onclose=()=>{$('#note').textContent='Reconectando…';setTimeout(connect,1500)}}
 function el(tag,cls,html,parent){const e=document.createElement(tag);e.className=cls;e.innerHTML=html;parent?.append(e);return e}
-function place(e,x,y){e.style.left=x+'%';e.style.top=y+'%';return e}
+function place(e,x,y){const k=e.dataset.k=[n,e.parentNode.dataset.i,x,y].join();const[a,b]=get('lay',{})[k]||[x,y];e.style.left=a+'%';e.style.top=b+'%';return e}
+function movable(){document.querySelectorAll('.b,.stick').forEach(e=>{e.style.outline='3px dashed #fff';e.onclick=e.onpointerup=e.onpointercancel=e.onlostpointercapture=null;
+ e.onpointerdown=v=>e.setPointerCapture(v.pointerId);e.onpointermove=v=>{if(!e.hasPointerCapture(v.pointerId))return;const r=e.parentNode.getBoundingClientRect(),a=Math.max(8,Math.min(92,(v.clientX-r.x)/r.width*100)),b=Math.max(10,Math.min(90,(v.clientY-r.y)/r.height*100));e.style.left=a+'%';e.style.top=b+'%';put('lay',{...get('lay',{}),[e.dataset.k]:[a,b]})}})}
 function hold(b,slot,k){const s=v=>ev=>{ev.preventDefault();send({t:'in',slot,k,v})};b.onpointerdown=s(1);b.onpointerup=b.onpointercancel=b.onlostpointercapture=s(0)}
-function half(p,i){const d=el('div','half','');d.style.setProperty('--c',p.color);const X=v=>i?100-v:v;
- hold(place(el('button','b','⬆️',d),X(16),18),i,'j');hold(place(el('button','b','⚔️',d),X(20),46),i,'a');
+function half(p,i){const d=el('div','half','');d.style.setProperty('--c',p.color);d.dataset.i=i;const X=v=>i?100-v:v;
+ hold(place(el('button','b','⬆️',d),X(16),18),i,'j');hold(place(el('button','b atk','⚔️',d),X(20),46),i,'a');
  place(el('button','b who','🧍',d),X(76),18).onclick=()=>sheet(d,p);
  const st=place(el('div','stick','<div class=knob></div>',d),X(24),76),kn=st.firstChild;let on={};
  const move=e=>{const r=st.getBoundingClientRect();let dx=(e.clientX-r.x)/r.width*2-1,dy=(e.clientY-r.y)/r.height*2-1;const l=Math.max(1,Math.hypot(dx,dy));dx/=l;dy/=l;if(e.type==='end')dx=dy=0;
@@ -42,15 +45,16 @@ function half(p,i){const d=el('div','half','');d.style.setProperty('--c',p.color
 function sheet(d,p){const s=el('div','sheet','',d),row=el('div','row','<button>⬅</button><input maxlength=10>',s);row.firstChild.onclick=()=>s.remove();
  const inp=row.lastChild;inp.value=p.name;inp.onchange=()=>{p.name=inp.value;sync()};
  const body=el('div','pick',`<svg viewBox="0 0 100 170" stroke="${p.color}" stroke-width=9 stroke-linecap=round fill=none><circle cx=50 cy=30 r=20 fill="${p.color}"/><path d="M50 50V105L28 155M50 105L74 155M50 62L24 105M50 62L78 100"/></svg>`,s),g=el('div','grid','',body);
- for(const[k,v]of Object.entries(ITEMS)){const[ic,nm]=v.split(' '),b=el('button',p.item===k?'on':'',`<b>${ic}</b>${nm}`,g);b.onclick=()=>{p.item=k;g.querySelector('.on')?.classList.remove('on');b.className='on';sync()}}}
+ for(const[k,v]of Object.entries(ITEMS)){const[ic,nm]=v,b=el('button',p.item===k?'on':'',`<b>${ic}</b>${nm}`,g);b.onclick=()=>{p.item=k;g.querySelector('.on')?.classList.remove('on');b.className='on';sync()}}}
 function ui(){const m=$('#main');m.innerHTML='';
  if(!code){const c=el('div','full','<h2>Digite o código da sala na TV</h2><input maxlength=4 style=user-select:text><button>Entrar</button>',m);if(installer)el('button','','📲 Instalar controle',c).onclick=()=>installer.prompt();c.querySelector('button').onclick=()=>{code=c.querySelector('input').value;ui();connect()};return}
  const hs=pl.slice(0,n).map(half),mid=el('div','',''  );mid.id='mid';m.append(hs[0],mid,...hs.slice(1));
  const top=el('div','','',mid);if(host)el('button','','🗺️<br>Mapa',top).onclick=()=>{$('#map').hidden=false;send({t:'cmd',c:'lobby'});paint()};
  el('button','',n+' 👤',mid).onclick=()=>{n=3-n;sync();ui()};if(installer)el('button','','📲',mid).onclick=()=>installer.prompt();
  el('button','','⛶',mid).onclick=()=>document.documentElement.requestFullscreen?.().then(()=>screen.orientation.lock?.('landscape')).catch(()=>{});
+ el('button',edit?'on':'',edit?'✅ Pronto':'✥ Mover',mid).onclick=()=>{edit=!edit;ui()};if(edit)el('button','','↺ Padrão',mid).onclick=()=>{put('lay',{});ui()};
  const pills=el('div','','',mid);pills.style.width='100%';pills.style.textAlign='center';
- pl.slice(0,n).forEach(p=>{const b=el('button','pill','',pills);b.style.background=p.color;b.onclick=()=>{p.color=COL[(COL.indexOf(p.color)+1)%COL.length];sync();ui()}})}
+ pl.slice(0,n).forEach(p=>{const b=el('button','pill','',pills);b.style.background=p.color;b.onclick=()=>{p.color=COL[(COL.indexOf(p.color)+1)%COL.length];sync();ui()}});if(edit)movable()}
 addEventListener('beforeinstallprompt',e=>{e.preventDefault();installer=e;ui()});navigator.serviceWorker?.register('/sw.js');
 const cv=$('canvas'),x=cv.getContext('2d');let tool='r',col='#8b93a7',sel=null,drag,past=[],future=[];
 for(const[k,i]of[['r','⬛'],['c','⚫'],['t','🔺'],['s','🌵'],['b','⏫'],['l','✏️'],['m','✋'],['e','🧽']]){const b=el('button',k===tool?'on':'',i,$('#tools'));b.onclick=()=>{tool=k;$('#tools .on').className='';b.className='on'}}
@@ -76,11 +80,20 @@ function settings(){const s=$('#set');s.innerHTML='';s.hidden=false;const row=t=
  let r=row();btn(r,'⬅',()=>s.hidden=true);btn(r,'▶️ Iniciar',()=>{send({t:'map',map});send({t:'cmd',c:'start'});s.hidden=$('#map').hidden=true});btn(r,'⏸️ Pausar',()=>send({t:'cmd',c:'pause'}));
  for(const[k,l,min,max,step]of[['size','🧍 Tamanho',.5,1.8,.1],['hp','❤️ Vida',50,500,10],['dmg','💥 Dano',.25,3,.25],['jump','🦘 Pulo',.7,1.5,.1]]){const rw=row(l),inp=el('input','',0,rw),out=el('b','',0,rw),show=()=>out.textContent=k==='hp'?cfg[k]:Math.round(cfg[k]*100)+'%';
   Object.assign(inp,{type:'range',min,max,step,value:cfg[k]});show();inp.oninput=()=>{cfg[k]=+inp.value;show();push()}}
+ btn(row(),'🤝 Dano amigo nas raids: '+(cfg.ff?'ligado':'desligado'),()=>{cfg.ff=!cfg.ff;push();settings()});
  btn(row(),'🔳 Mostrar/ocultar QR Code na TV',()=>{cfg.qr=!cfg.qr;push()});
  r=row('🎨 Fundo');for(const c of['#000000','#0b1530','#1b0b2e','#06241c','#2a0a0a','#3a3f4b'])btn(r,'',()=>{cfg.bg=c;push()}),Object.assign(r.lastChild,{className:'sw'}),r.lastChild.style.background=c;
  r=row('📱 Máx. de celulares');for(const v of[1,2,3,4,5,6,7,8,9,10])btn(r,v,()=>{cfg.max=v;push();settings()}),v===cfg.max&&(r.lastChild.className='on');
  r=row('⏱️ Tempo');for(const v of[60,90,180])btn(r,v+' s',()=>{cfg.time=v;push();settings()}),v===cfg.time&&(r.lastChild.className='on');
- const lib=get('lib',{});r=row('💾 Mapas');btn(r,'Salvar',()=>{const nm=prompt('Nome do mapa');if(nm){lib[nm]=map;put('lib',lib);settings()}});btn(r,'Novo',()=>{snap();map=[];done()});
- for(const nm in lib){btn(r,'',()=>{snap();map=lib[nm];done();s.hidden=true});r.lastChild.textContent=nm;btn(r,'🗑️',()=>{if(confirm('Excluir '+nm+'?')){delete lib[nm];put('lib',lib);settings()}})}}
+}
+function books(tab='meus'){const s=$('#set');s.innerHTML='';s.hidden=false;const row=()=>el('div','row','',s),btn=(r,t,f)=>{const b=el('button','','',r);b.textContent=t;b.onclick=f;return b};
+ const close=()=>s.hidden=true,open=m=>{snap();map=structuredClone(m);done();send({t:'cmd',c:'lobby'});close()};
+ let r=row();btn(r,'⬅',close);for(const[k,t]of[['meus','Meus mapas'],['prontos','Prontos'],['raid','Raids']])btn(r,t,()=>books(k)).className=k===tab?'on':'';
+ if(tab==='meus'){const lib=get('lib',{});r=row();btn(r,'📄 Página em branco',()=>open([]));btn(r,'💾 Salvar atual',()=>{const nm=prompt('Nome do mapa');if(nm){lib[nm]=map;put('lib',lib);books()}});
+  for(const nm in lib){r=row();btn(r,nm,()=>open(lib[nm]));btn(r,'🗑️',()=>{if(confirm('Excluir '+nm+'?')){delete lib[nm];put('lib',lib);books()}})}}
+ if(tab==='prontos'){r=row();MAPS.forEach(m=>btn(r,m.name,()=>open(m.map)))}
+ if(tab==='raid'){const won=get('won',[]);r=row();RAIDS.forEach(([nm],lv)=>{const free=lv<2+won.length;btn(r,`${free?won.includes(lv)?'✅':'⚔️':'🔒'} ${lv+1}. ${nm}`,()=>{if(free){send({t:'cmd',c:'raid',lv});close();$('#map').hidden=true}})});
+  btn(row(),'🚪 Sair da raid',()=>{send({t:'cmd',c:'lobby'});close()})}}
+$('#books').onclick=()=>books();
 $('#gear').onclick=settings;ui();connect();
 </script>
