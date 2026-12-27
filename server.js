@@ -33,7 +33,7 @@ new WebSocketServer({server:srv,maxPayload:2e5}).on('connection',ws=>{
   if(!room)return;
   if(ws===room.tv)return;
   if(['map','cmd'].includes(m.t)&&id!==room.host)return;
-  if(m.c==='cfg')room.max=Math.min(4,m.max||3);
+  if(m.c==='cfg')room.max=Math.min(10,m.max||3);
   if(['map','cmd','in','players'].includes(m.t))send(room.tv,{...m,cid:id});
  });
  ws.on('close',()=>{
